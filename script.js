@@ -49,9 +49,22 @@
   var hero = document.getElementById("domov");
   var pw = 15;
   var active = -1;
+  // Kjer brskalnik podpira scroll-driven animacije, telefone premika CSS
+  // (na kompozitorju, gladko). JS jih premika samo kot rezerva.
+  var cssScroll = !!(window.CSS && CSS.supports && CSS.supports("animation-timeline: scroll()"));
+  // stabilna višina: na telefonu se innerHeight spreminja, ko se skrije
+  // naslovna vrstica, kar bi telefone sunkovito premaknilo
+  var motionH = window.innerHeight;
+  var lastW = window.innerWidth;
+  var coarse = window.matchMedia("(pointer: coarse)");
 
   function measure() {
-    pw = parseFloat(getComputedStyle(phones).getPropertyValue("--pw")) || 15;
+    var cs = getComputedStyle(phones);
+    pw = parseFloat(cs.getPropertyValue("--pwm")) || parseFloat(cs.getPropertyValue("--pw")) || 15;
+    if (window.innerWidth !== lastW || !coarse.matches) {
+      lastW = window.innerWidth;
+      motionH = window.innerHeight;
+    }
   }
 
   function update() {
@@ -80,9 +93,11 @@
 
     if (reduce.matches) return;
     if (y > heroH) return; // hero ni več viden, nič za premikat
-    var p = Math.min(Math.max(y / (vh * 0.7), 0), 1);
-    phones.style.setProperty("--spread", (p * pw * 3).toFixed(1) + "px");
-    phones.style.setProperty("--lift", (p * pw * 2).toFixed(1) + "px");
+    if (!cssScroll) {
+      var p = Math.min(Math.max(y / (motionH * 0.7), 0), 1);
+      phones.style.setProperty("--spread", (p * pw * 3).toFixed(1) + "px");
+      phones.style.setProperty("--lift", (p * pw * 2).toFixed(1) + "px");
+    }
     river.style.setProperty("--dawn", (y / heroH).toFixed(3));
   }
 
@@ -161,4 +176,44 @@
     frame.appendChild(iframe);
     iframe.focus({ preventScroll: true });
   });
+
+  /* ---------- Številke: enkrat preštejejo, ko so vidne ---------- */
+  // V HTML so že končne vrednosti; brez JS ali z zmanjšanim gibanjem ostanejo take.
+  var counters = Array.prototype.slice.call(document.querySelectorAll("[data-count]"));
+
+  function countUp(el) {
+    var end = parseInt(el.getAttribute("data-count"), 10);
+    var t0 = null;
+    var dur = 1100;
+    function step(t) {
+      if (t0 === null) t0 = t;
+      var p = Math.min((t - t0) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(end * eased));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  if (counters.length && "IntersectionObserver" in window && !reduce.matches) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        io.unobserve(en.target);
+        countUp(en.target);
+      });
+    }, { threshold: 0.6 });
+    counters.forEach(function (el) {
+      // številke, ki so že na zaslonu, pustimo pri miru
+      var r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0) return;
+      el.textContent = "0";
+      io.observe(el);
+    });
+    reduce.addEventListener("change", function () {
+      if (!reduce.matches) return;
+      io.disconnect();
+      counters.forEach(function (el) { el.textContent = el.getAttribute("data-count"); });
+    });
+  }
 })();

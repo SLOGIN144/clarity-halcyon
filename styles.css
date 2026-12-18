@@ -376,10 +376,38 @@ body.menu-open .rip { animation-play-state: paused; }
   font-size: calc(var(--pw) * var(--s));
   will-change: transform;
 }
+/* --x/--y = mirovni položaj; razmik ob drsenju (--spread/--lift) nastavlja JS
+   samo v brskalnikih brez scroll-driven animacij (glej spodaj) */
 .phone--main { z-index: 2; --y: calc(var(--lift, 0px) * -1); }
 .phone--side { --s: 0.8; --y: calc(var(--pw) * 4.6); z-index: 1; }
-.phone--left { --x: calc(var(--pw) * -19 - var(--spread, 0px)); }
-.phone--right { --x: calc(var(--pw) * 19 + var(--spread, 0px)); }
+.phone--left { --x0: calc(var(--pw) * -19); --x: calc(var(--x0) - var(--spread, 0px)); --dir: -1; }
+.phone--right { --x0: calc(var(--pw) * 19); --x: calc(var(--x0) + var(--spread, 0px)); --dir: 1; }
+
+/* Telefoni ob drsenju: animacija na časovnici drsenja teče na kompozitorju,
+   zato se premika gladko skupaj s stranjo (brez JS na vsak okvir).
+   p = 0 na vrhu, 1 po 70vh drsenja; razmik = 3·pw, dvig = 2·pw
+   (--pwm: na širokem zaslonu enak razmik kot prej, 15px enota). */
+@supports (animation-timeline: scroll()) {
+  .phone--side {
+    animation: phone-spread linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 70vh;
+  }
+  .phone--main,
+  .pillbar {
+    animation: phone-lift linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 70vh;
+  }
+}
+@keyframes phone-spread {
+  from { transform: translate(var(--x0), var(--y)); }
+  to { transform: translate(calc(var(--x0) + var(--dir) * var(--pwm, var(--pw)) * 3), var(--y)); }
+}
+@keyframes phone-lift {
+  from { transform: translate(var(--lx, 0px), 0px); }
+  to { transform: translate(var(--lx, 0px), calc(var(--pwm, var(--pw)) * -2)); }
+}
 
 .phone__screen {
   position: relative;
@@ -476,11 +504,12 @@ body.menu-open .rip { animation-play-state: paused; }
   width: max-content;
   padding: 8px 10px 8px 8px;
   border-radius: 999px;
-  background: rgba(12, 29, 25, 0.88);
+  background: rgba(12, 29, 25, 0.94);
   border: 1px solid var(--line-2);
   box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  /* brez backdrop-filter: vrstica se premika čez reko in bi se zameglitev
+     ozadja preračunala na vsak okvir; ozadje je skoraj neprosojno */
+  --lx: -50%;
   transform: translate(-50%, calc(var(--lift, 0px) * -1));
   white-space: nowrap;
   will-change: transform;
@@ -765,19 +794,179 @@ h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
 }
 .demo__src { color: var(--ink-3); font-size: 0.9rem; }
 
+/* Ekipa */
+.team__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+.team__head { display: grid; gap: 20px; position: sticky; top: calc(var(--header) + 32px); }
+.team__head h2 { max-width: 9ch; }
+.team__head p { max-width: 30ch; font-size: 1.125rem; }
+.team__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 56px);
+}
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding-block: 28px;
+  border-top: 1px solid var(--line);
+}
+.person--lead {
+  grid-column: 1 / -1;
+  gap: clamp(24px, 4vw, 48px);
+  padding-block: 0 40px;
+  border-top: 0;
+}
+.ava { width: 96px; height: 96px; flex: none; }
+.person--lead .ava { width: clamp(140px, 16vw, 200px); height: auto; aspect-ratio: 1; }
+.ava__l, .ava__r {
+  font: 700 58px/1 var(--display);
+  text-anchor: middle;
+}
+.ava__l { fill: var(--ink); }
+.ava__r { fill: var(--teal-t); opacity: 0.3; }
+.ava__cut { stroke: #0A1916; stroke-width: 3; stroke-linecap: round; }
+.ava__w { fill: none; stroke: var(--teal-t); stroke-width: 1.6; opacity: 0.7; }
+.person__text { display: grid; gap: 4px; }
+.person__text h3 { font-size: 1.5rem; }
+.person--lead .person__text h3 { font-size: clamp(2rem, 3.4vw, 2.75rem); letter-spacing: -0.03em; }
+.person__role { color: var(--teal-t); font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+.person__text p:last-child { max-width: 32ch; }
+
+/* Pot podjetja: reka */
+.path h2 { margin-bottom: clamp(40px, 5vw, 72px); }
+.rp { view-timeline: --rp block; }
+.rp__river { width: 100%; height: auto; overflow: visible; }
+.rp__band { fill: none; stroke: url(#rp-water); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; }
+.rp__draw { fill: none; stroke: url(#rp-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rp__calm path { fill: none; stroke: rgba(79, 209, 224, 0.28); stroke-width: 1.5; stroke-linecap: round; }
+.rp__churn path { fill: none; stroke: rgba(142, 163, 156, 0.55); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.rp__churn circle { fill: rgba(142, 163, 156, 0.45); }
+.rp__tick path { stroke: var(--line-2); stroke-width: 1; }
+.rp__places {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rp__place { border-left: 1px solid var(--line-2); padding: 20px clamp(16px, 3vw, 40px) 0 20px; }
+.rp__place h3 { margin-bottom: 8px; }
+.rp__place--churn h3 { color: var(--ink-2); }
+.rp__place p { max-width: 30ch; }
+.rp__seg { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rp__draw {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: rp-draw linear both;
+      animation-timeline: --rp;
+      animation-range: entry 20% cover 50%;
+    }
+  }
+}
+@keyframes rp-draw { to { stroke-dashoffset: 0; } }
+
+/* Clarity v številkah */
+.figures { margin-top: clamp(80px, 10vw, 136px); }
+.figures__title {
+  color: var(--ink-3);
+  font: 600 0.95rem/1 var(--text);
+  letter-spacing: 0;
+  margin-bottom: 24px;
+}
+.figures__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.fig {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 28px clamp(16px, 3vw, 40px) 0 0;
+}
+.fig + .fig { padding-left: clamp(16px, 3vw, 40px); border-left: 1px solid var(--line); }
+.fig__n {
+  color: var(--ink);
+  font: 700 clamp(3.5rem, 7vw, 6rem)/0.9 var(--display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fig__l { max-width: 24ch; }
+.fig__was { display: block; margin-top: 4px; color: var(--ink-3); font-size: 0.95rem; }
+
+/* Kontakt */
+.contact__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: end;
+  padding-top: clamp(40px, 5vw, 64px);
+  /* črta samo na širini vsebine, ne čez rob .wrap */
+  background: linear-gradient(var(--line), var(--line)) var(--gutter) 0 / calc(100% - var(--gutter) * 2) 1px no-repeat;
+}
+.contact__head { display: grid; gap: 20px; }
+.contact__head p { max-width: 28ch; font-size: 1.125rem; }
+.contact__main { display: grid; gap: 32px; }
+.contact__mail {
+  justify-self: start;
+  color: var(--ink);
+  font: 600 clamp(1.75rem, 4.6vw, 4rem)/1.05 var(--display);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  background: linear-gradient(var(--teal-t), var(--teal-t)) 0 100% / 0 2px no-repeat;
+  padding-bottom: 6px;
+  transition: background-size .35s var(--ease), color .2s;
+}
+.contact__mail:hover { background-size: 100% 2px; color: var(--teal-t); }
+.contact__meta { margin: 0; display: flex; flex-wrap: wrap; gap: 16px 56px; }
+.contact__meta div { display: grid; gap: 2px; }
+.contact__meta dt { color: var(--ink-3); font-size: 0.9rem; }
+.contact__meta dd { margin: 0; color: var(--ink); font-weight: 500; }
+
 /* Noga */
 .foot { border-top: 1px solid var(--line); }
-.foot__row {
-  display: flex;
-  justify-content: space-between;
+.foot__grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 32px;
+  gap: 16px 32px;
   padding-block: 32px;
   color: var(--ink-3);
   font-size: 0.95rem;
 }
 .foot__brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.foot__note { justify-self: end; }
+.social { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; justify-self: end; }
+.social a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  transition: color .2s, border-color .2s, transform .2s var(--ease);
+}
+.social a:hover { color: var(--ink); border-color: var(--teal-t); transform: translateY(-2px); }
+.social svg { width: 18px; height: 18px; }
 
 /* Vstop ob nalaganju */
 [data-enter] { animation: enter .7s var(--ease) both; animation-delay: calc(var(--d, 0) * 100ms); }
@@ -789,7 +978,7 @@ h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
 /* ---------- Odzivnost ---------- */
 /* nizki zasloni na namizju: cel srednji telefon in vrstica morata biti na prvem zaslonu */
 @media (min-width: 1101px) {
-  .phones { --pw: clamp(10px, calc((100vh - 420px) / 43), 15px); }
+  .phones { --pw: clamp(10px, calc((100vh - 420px) / 43), 15px); --pwm: 15px; }
 }
 
 @media (max-width: 1100px) {
@@ -835,6 +1024,29 @@ h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .step { grid-template-columns: 2rem 1fr; column-gap: 12px; }
   .step__n { grid-row: 1 / 3; margin: 0; padding-top: 0.35em; }
+
+  .team__grid,
+  .contact__grid { grid-template-columns: minmax(0, 1fr); }
+  .team__head { position: static; }
+  .team__head h2 { max-width: none; }
+
+  /* reka teče navpično: vsak kraj ima svoj kos struge, kosi se stikajo */
+  .rp__river { display: none; }
+  .rp__places { grid-template-columns: minmax(0, 1fr); }
+  .rp__place {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 16px;
+    border-left: 0;
+    padding: 0;
+  }
+  .rp__place > div { padding: 4px 0 44px; }
+  .rp__seg { display: block; width: 48px; height: 100%; min-height: 140px; overflow: visible; }
+  .rp__seg-band { fill: none; stroke: rgba(0, 169, 192, 0.2); stroke-width: 22; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .rp__seg-line { fill: none; stroke: var(--teal-t); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .rp__place--churn .rp__seg-band { stroke: rgba(74, 79, 62, 0.6); }
+  .rp__place--churn .rp__seg-line { stroke: var(--ink-3); }
+  .rp__place--clear .rp__seg-line { stroke: var(--ink); }
 }
 
 @media (min-width: 641px) and (max-width: 860px) {
@@ -845,8 +1057,8 @@ h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
 @media (max-width: 640px) {
   .phones { --pw: 9.5px; }
   .hero__word { font-size: 20.5vw; }
-  .phone--left { --x: calc(var(--pw) * -16 - var(--spread, 0px)); }
-  .phone--right { --x: calc(var(--pw) * 16 + var(--spread, 0px)); }
+  .phone--left { --x0: calc(var(--pw) * -16); }
+  .phone--right { --x0: calc(var(--pw) * 16); }
   .phone--side .phone__meta { display: none; }
   .pillbar { gap: 8px; padding: 6px 8px 6px 6px; }
   .pillbar__text { font-size: 0.875rem; }
@@ -859,7 +1071,28 @@ h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
     color: var(--ink-2);
   }
   .demo__size { display: none; }
-  .foot__row { flex-direction: column; align-items: flex-start; }
+  .foot__grid { grid-template-columns: minmax(0, 1fr); }
+  .social, .foot__note { justify-self: start; }
+  .social { order: -1; margin-left: -4px; }
+
+  .team__list { grid-template-columns: minmax(0, 1fr); }
+  .person { gap: 20px; padding-block: 24px; }
+  .ava { width: 72px; height: 72px; }
+  .person--lead { grid-template-columns: minmax(0, 1fr); padding-bottom: 32px; }
+  .person--lead .ava { width: 132px; }
+
+  .figures__list { grid-template-columns: minmax(0, 1fr); }
+  .fig, .fig + .fig {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 16px;
+    padding: 22px 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .fig__n { font-size: clamp(2.75rem, 15vw, 4rem); }
+
+  .contact__meta { gap: 16px 40px; }
 }
 
 @media (hover: none) {
