@@ -20,14 +20,22 @@
 </div>
 <script>
   var canvas = document.getElementById('canvas');
-  canvas.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+  var armed = false;
+  // Tab in Escape naj ostaneta brskalniku (GLFW jih sicer ujame); Escape sprosti fokus
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab' || e.key === 'Escape') { e.stopImmediatePropagation(); if (e.key === 'Escape') canvas.blur(); }
+  }, true);
+  // kolesce pomika stran, dokler uporabnik ne klikne v demo
+  window.addEventListener('wheel', function (e) { if (!armed) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+  canvas.addEventListener('wheel', function (e) { if (armed) e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('pointerdown', function () { armed = true; canvas.focus && canvas.focus({preventScroll:true}); });
+  canvas.addEventListener('pointerleave', function () { armed = false; });
   var Module = {
     canvas: canvas,
     print: function () {},
     printErr: function (t) { console.warn(t); },
     postRun: [function () { var l = document.getElementById('loading'); if (l) l.style.display = 'none'; }]
   };
-  window.addEventListener('load', function () { canvas.focus && canvas.focus({preventScroll:true}); });
 </script>
 {{{ SCRIPT }}}
 </body>
